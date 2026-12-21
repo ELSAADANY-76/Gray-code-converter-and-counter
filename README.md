@@ -18,6 +18,7 @@ CET221 Computer Organization, Fall 2026, Project 11.
 | `src/gray_code_project.txt` | 8085 assembly source (GNUSim8085) |
 | `docs/Gray_Code_Project_Report.docx` / `.pdf` | Project report |
 | `docs/Discussion_QA.docx` / `.pdf` | Discussion questions and answers |
+| `docs/screenshots/` | Screenshots of a GNUSim8085 run |
 
 ## Memory map
 
@@ -38,9 +39,26 @@ CET221 Computer Organization, Fall 2026, Project 11.
 
 ## How to run (GNUSim8085)
 
-1. Open or paste `src/gray_code_project.txt`, keep the load address at 4200H, and click **Assemble**.
-2. Set the inputs in memory: 8200H = 05, 8202H = 07, 8206H = 01, 8207H = 00.
-3. Click **Execute**.
-4. Expected results: 8201H = 07, 8203H = 05, 8204H = 00, 8230H = 10, 8231H = 10, 8232H = 01. Port 00H ends at 08.
+1. Open or paste `src/gray_code_project.txt`, type 4200 in **Load me at**, and choose **Assembler → Assemble** (F8). GNUSim asks you to save the file first. The message panel then shows "Program assembled successfully".
+2. Enter the inputs with the **Memory** panel on the left. **This panel reads the address in decimal**, so 8200H is typed as 33280. Click **Update Memory** after each entry:
+
+   | Address (hex) | Type as (decimal) | Value |
+   |---|---|---|
+   | 8200H | 33280 | 5 |
+   | 8202H | 33282 | 7 |
+   | 8206H | 33286 | 1 |
+   | 8207H | 33287 | 0 |
+
+3. Choose **Assembler → Execute** (F9).
+4. Open the **Memory** tab on the right, type `8200h` in **Start** (with the `h`), and click OK. The Data column is shown in decimal.
+5. Expected results: 8201H = 7, 8203H = 5, 8204H = 0, 8230H = 16 (10H), 8231H = 16 (10H), 8232H = 1. Port 00H ends at 08.
 
 LED sequence: `00 01 03 02 06 07 05 04 0C 0D 0F 0E 0A 0B 09 08`
+
+## Screenshots (GNUSim8085 run)
+
+| | |
+|---|---|
+| ![Assembled](docs/screenshots/1_assembled.png) Assembled with no errors | ![Inputs](docs/screenshots/2_inputs_before_run.png) Inputs before the run |
+| ![8200h](docs/screenshots/3_results_8200h.png) 8201H = 7, 8203H = 5, 8204H = 0 | ![8210h](docs/screenshots/4_results_8210h.png) Gray code table |
+| ![8220h](docs/screenshots/5_results_8220h.png) Changed-LED masks (one bit each) | ![8230h](docs/screenshots/6_results_8230h.png) Self-check: 16, 16, 1 |
