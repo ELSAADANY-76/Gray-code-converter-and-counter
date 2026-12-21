@@ -2,7 +2,7 @@
 
 CET221 Computer Organization, Fall 2026, Project 11.
 
-**Team:** Selim, Mohamed Hossam, Danial
+**Team:** Selim, Mohamed Hossam, Danial, Lojain
 
 ## What it does
 
@@ -18,6 +18,7 @@ CET221 Computer Organization, Fall 2026, Project 11.
 | `src/gray_code_project.txt` | 8085 assembly source (GNUSim8085) |
 | `docs/Gray_Code_Project_Report.docx` / `.pdf` | Project report |
 | `docs/Discussion_QA.docx` / `.pdf` | Discussion questions and answers |
+| `docs/Gray_Code_Presentation.pptx` | Presentation for the discussion |
 | `docs/screenshots/` | Screenshots of a GNUSim8085 run |
 
 ## Memory map

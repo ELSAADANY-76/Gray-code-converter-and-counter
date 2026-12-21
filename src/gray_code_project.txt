@@ -5,6 +5,7 @@
 ;  Team:  Selim            230105054
 ;         Mohamed Hossam   230102354
 ;         Danial           230102134
+;         Lojain           230104467
 ;
 ;  Simulator : GNU 8085 Simulator (GNUSim8085), load address 4200H
 ;  Numbers   : hexadecimal numbers end with H (a leading 0 is added
