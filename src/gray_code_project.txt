@@ -1,0 +1,193 @@
+;=====================================================================
+;  CET221 - Computer Organization - Fall 2026
+;  Project 11 : Gray Code Converter and Counter (8085 Assembly)
+;
+;  Team:  Selim            230105054
+;         Mohamed Hossam   230102354
+;         Danial           230102134
+;         Lojain           230104467
+;
+;  Simulator : GNU 8085 Simulator (GNUSim8085), load address 4200H
+;  Numbers   : hexadecimal numbers end with H (a leading 0 is added
+;              when the number starts with a letter, e.g. 0FFH)
+;---------------------------------------------------------------------
+;  MEMORY MAP
+;  8200H  IN   binary value to convert to Gray            (test: 05H)
+;  8201H  OUT  Gray code of 8200H                          (expect 07H)
+;  8202H  IN   Gray value to convert back to binary       (test: 07H)
+;  8203H  OUT  binary value of 8202H                       (expect 05H)
+;  8204H  OUT  round-trip check of 8200H: 00H = OK, FFH = error
+;  8205H  IN   mode: 00H = count 00H-0FH once, other = repeat forever
+;  8206H  IN   delay count, low byte   } 0000H gives about 0.5 s
+;  8207H  IN   delay count, high byte  } (see DELAY), 0001H = fast
+;  8210H-821FH OUT  Gray code of 00H..0FH (the counter table)
+;  8220H-822FH OUT  "changed LED" mask: Gray(n) XOR Gray(n-1)
+;                   (for n = 0 it is compared with Gray(0FH): wrap-around)
+;  8230H  OUT  number of steps where exactly ONE LED changed (expect 10H)
+;  8231H  OUT  number of values where Gray->Binary gave n back (expect 10H)
+;  8232H  OUT  final result: 01H = all checks passed, 00H = failed
+;
+;  LEDs : output port 00H (D0 = bit 0 ... D7 = bit 7)
+;=====================================================================
+
+START:  LXI SP,8FFFH        ; stack at the top of the 8000H-8FFFH RAM
+
+;---------------- PART 1 : the two converters (single tests) ----------
+        LDA 8200H           ; A = binary input
+        CALL BIN2GRAY       ; A = Gray code
+        STA 8201H           ; store the Gray code
+
+        LDA 8202H           ; A = Gray input
+        CALL GRAY2BIN       ; A = binary value
+        STA 8203H           ; store the binary value
+
+        MVI B,00H           ; B = round-trip result, 00H = OK
+        LDA 8201H           ; take the Gray code we just made
+        CALL GRAY2BIN       ; convert it back
+        LXI H,8200H         ; HL -> original binary input
+        CMP M               ; same as the original?
+        JZ RTOK
+        MVI B,0FFH          ; no -> error code FFH
+RTOK:   MOV A,B
+        STA 8204H           ; store the round-trip result
+
+;---------------- PART 2 : Gray code counter 00H..0FH -----------------
+AGAIN:  XRA A               ; A = 00H (also clears CY)
+        STA 8230H           ; clear "one LED changed" counter
+        STA 8231H           ; clear "round trip OK" counter
+
+        MVI A,0FH           ; previous value for step 0 is 0FH,
+        CALL BIN2GRAY       ; so the 0FH -> 00H wrap-around is checked
+        MOV D,A             ; D = previous Gray code (08H)
+        MVI C,00H           ; C = binary counter n
+        MVI H,82H           ; H stays 82H, L selects the table entry
+
+COUNT:  MOV A,C             ; A = n
+        CALL BIN2GRAY       ; A = Gray(n)
+        MOV E,A             ; E = Gray(n)
+        OUT 00H             ; show Gray(n) on the LEDs
+
+        MOV A,C             ; L = 10H + n
+        ADI 10H
+        MOV L,A
+        MOV M,E             ; table: 8210H + n = Gray(n)
+
+        MOV A,E             ; which LEDs changed?
+        XRA D               ; changed bits = Gray(n) XOR Gray(n-1)
+        MOV B,A             ; B = changed-bit mask
+        MOV A,C             ; L = 20H + n
+        ADI 20H
+        MOV L,A
+        MOV M,B             ; table: 8220H + n = changed mask
+
+        MOV A,B
+        CALL COUNT1         ; A = number of 1 bits in the mask
+        CPI 01H             ; exactly one LED changed?
+        JNZ NOTONE
+        LXI H,8230H
+        INR M               ; yes -> count it
+NOTONE: MOV A,E             ; check Gray -> binary gives n back
+        CALL GRAY2BIN
+        CMP C
+        JNZ NOTRT
+        LXI H,8231H
+        INR M               ; yes -> count it
+NOTRT:  MOV D,E             ; this Gray code is "previous" next time
+        CALL DELAY          ; wait about half a second
+        INR C               ; n = n + 1
+        MOV A,C
+        CPI 10H             ; done 00H..0FH ?
+        JNZ COUNT
+
+;---------------- final verdict ----------------------------------------
+        MVI B,00H           ; assume failure
+        LDA 8230H
+        CPI 10H             ; 16 steps with one LED change?
+        JNZ FAIL
+        LDA 8231H
+        CPI 10H             ; 16 correct round trips?
+        JNZ FAIL
+        MVI B,01H           ; all checks passed
+FAIL:   MOV A,B
+        STA 8232H
+
+        LDA 8205H           ; mode byte
+        ORA A               ; 00H ?
+        JNZ AGAIN           ; no -> repeat the counter for ever
+        HLT                 ; yes -> stop (LEDs keep last Gray code)
+
+;=====================================================================
+; BIN2GRAY : Gray = binary XOR (binary shifted right once)
+;   in : A = binary      out : A = Gray       (B is preserved)
+;=====================================================================
+BIN2GRAY: PUSH B
+        MOV B,A             ; B = binary
+        ORA A               ; clear CY so a 0 enters bit 7
+        RAR                 ; A = binary >> 1
+        XRA B               ; A = (binary >> 1) XOR binary
+        POP B
+        RET
+
+;=====================================================================
+; GRAY2BIN : binary = G XOR G>>1 XOR G>>2 XOR ... XOR G>>7
+;   (bit 7 is copied, every lower bit = Gray bit XOR binary bit above)
+;   in : A = Gray        out : A = binary     (B, C, D preserved)
+;=====================================================================
+GRAY2BIN: PUSH B
+        PUSH D
+        MOV B,A             ; B = result, starts as G
+        MOV C,A             ; C = shifted copy of G
+        MVI D,07H           ; 7 more shifts for an 8-bit value
+G2BLP:  MOV A,C
+        ORA A               ; clear CY
+        RAR                 ; shift right once
+        MOV C,A
+        XRA B               ; result = result XOR shifted copy
+        MOV B,A
+        DCR D
+        JNZ G2BLP
+        MOV A,B             ; A = binary result
+        POP D
+        POP B
+        RET
+
+;=====================================================================
+; COUNT1 : count the 1 bits of A by rotating it 8 times through CY
+;   in : A = value       out : A = number of 1 bits  (B, C preserved)
+;=====================================================================
+COUNT1: PUSH B
+        MVI B,00H           ; B = number of ones
+        MVI C,08H           ; C = 8 bits to test
+C1LP:   RRC                 ; bit 0 -> CY
+        JNC C1NEXT
+        INR B               ; it was a 1
+C1NEXT: DCR C
+        JNZ C1LP
+        MOV A,B
+        POP B
+        RET
+
+;=====================================================================
+; DELAY : about 0.5 s on a 3 MHz 8085
+;   BC = count from 8206H (low) / 8207H (high)
+;   one loop = DCX(6) + MOV(4) + ORA(4) + JNZ taken(10) = 24 T-states
+;   count 0000H -> DCX makes it FFFFH, so the loop runs 65536 times:
+;   65536 x 24 = 1,572,864 T = 0.52 s at 3 MHz (0.51 s at 3.072 MHz)
+;   for exactly 0.500 s at 3 MHz store F424H (24H at 8206H, F4H at 8207H)
+;   for fast simulation store 0001H (01H at 8206H, 00H at 8207H)
+;   all registers preserved
+;=====================================================================
+DELAY:  PUSH B
+        PUSH H
+        PUSH PSW
+        LHLD 8206H          ; L = (8206H), H = (8207H)
+        MOV B,H
+        MOV C,L             ; BC = delay count
+DLOOP:  DCX B
+        MOV A,C
+        ORA B               ; BC = 0000H ?
+        JNZ DLOOP
+        POP PSW
+        POP H
+        POP B
+        RET
